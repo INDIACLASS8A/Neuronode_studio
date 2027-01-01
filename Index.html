@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroNode Studio — AI Diagnostics & Training Lab</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#070B14',
+              panel: '#0D1322',
+              card: '#11192C',
+              border: '#1E2A45',
+              accent: '#6366F1',
+              cyan: '#22D3EE',
+              emerald: '#10B981',
+              amber: '#F59E0B',
+              rose: '#F43F5E',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #070B14;
+      color: #E2E8F0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grid backdrop */
+    .lab-grid {
+      background-image:
+        linear-gradient(to right, rgba(30, 42, 69, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 42, 69, 0.25) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070B14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E2A45;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Pulse ring animation for learning status */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); }
+      50% { box-shadow: 0 0 14px 3px rgba(99, 102, 241, 0.35); }
+    }
+    .pulse-indigo {
+      animation: pulseGlow 2s infinite;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* Smooth tab panel fade */
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row lab-grid">
+
+  <!-- Toast Container (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside class="w-full lg:w-64 bg-lab-panel/95 border-b lg:border-b-0 lg:border-r border-lab-border flex flex-col shrink-0 z-20 backdrop-blur-md">
+    <!-- Brand -->
+    <div class="p-4 sm:p-5 border-b border-lab-border flex items-center justify-between lg:justify-start gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <!-- Inline SVG Logo -->
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="2.5"></circle>
+            <circle cx="5" cy="18" r="2.5"></circle>
+            <circle cx="19" cy="18" r="2.5"></circle>
+            <line x1="10.8" y1="7.2" x2="6.2" y2="15.8"></line>
+            <line x1="13.2" y1="7.2" x2="17.8" y2="15.8"></line>
+            <line x1="7.5" y1="18" x2="16.5" y2="18"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base tracking-tight text-white leading-tight">NeuroNode Studio</h1>
+          <p class="text-[11px] font-mono text-cyan-400/90">AI Diagnostics Lab v2.4</p>
+        </div>
+      </div>
+      <!-- Mobile Health Pill -->
+      <div class="lg:hidden flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lab-card border border-lab-border text-xs font-mono">
+        <span id="mobile-health-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="mobile-health-text">Check</span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="p-2 lg:p-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible" id="nav-tabs">
+      <button data-tab="analyzer" class="nav-btn active flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Node Analyzer
+        <span id="issue-badge" class="ml-auto px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">2</span>
+      </button>
+      <button data-tab="trainer" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-slate-200 hover:bg-lab-card border border-transparent">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        Problem Trainer
+      </button>
+      <button data-tab="graph" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-slate-200 hover:bg-lab-card border border-transparent">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        Network Graph
+      </button>
+      <button data-tab="logs" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-slate-200 hover:bg-lab-card border border-transparent">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+        Logs &amp; History
+      </button>
+    </nav>
+
+    <!-- System Summary Card (Desktop) -->
+    <div class="hidden lg:block mt-auto p-4 border-t border-lab-border space-y-3">
+      <div class="p-3 rounded-xl bg-lab-card border border-lab-border">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <span class="text-slate-400 font-medium">Network Health</span>
+          <span id="sidebar-health-pct" class="font-mono font-semibold text-amber-400">72%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="sidebar-health-bar" class="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-300" style="width: 72%"></div>
+        </div>
+        <div class="mt-2.5 grid grid-cols-2 gap-2 text-[11px] font-mono">
+          <div class="flex items-center gap-1.5 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span id="count-healthy">6</span> Healthy</div>
+          <div class="flex items-center gap-1.5 text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span id="count-warning">1</span> Warn</div>
+          <div class="flex items-center gap-1.5 text-rose-400"><span class="w-2 h-2 rounded-full bg-rose-400"></span><span id="count-critical">1</span> Crit</div>
+          <div class="flex items-center gap-1.5 text-indigo-400"><span class="w-2 h-2 rounded-full bg-indigo-400"></span><span id="count-learning">0</span> Learn</div>
+        </div>
+      </div>
+
+      <button id="btn-auto-repair-sidebar" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        Auto-Repair All Nodes
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header Bar -->
+    <header class="sticky top-0 z-10 bg-lab-panel/90 backdrop-blur-md border-b border-lab-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <h2 id="page-title" class="text-base sm:text-lg font-bold text-white">Node Diagnostic Analyzer</h2>
+        <span id="training-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          IDLE
+        </span>
+      </div>
+
+      <!-- Quick Live Metrics -->
+      <div class="flex items-center gap-2 sm:gap-4 text-xs font-mono">
+        <div class="px-2.5 py-1.5 rounded-lg bg-lab-card border border-lab-border">
+          <span class="text-slate-400 mr-1.5">EPOCH</span>
+          <span id="stat-epoch" class="text-white font-semibold">0</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-lab-card border border-lab-border">
+          <span class="text-slate-400 mr-1.5">LOSS</span>
+          <span id="stat-loss" class="text-rose-300 font-semibold">0.742</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-lab-card border border-lab-border">
+          <span class="text-slate-400 mr-1.5">ACC</span>
+          <span id="stat-acc" class="text-emerald-300 font-semibold">50.0%</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Workspace -->
+    <div class="p-4 sm:p-6 space-y-5 flex-1">
+
+      <!-- ===================================== -->
+      <!-- TAB 1: NODE ANALYZER (DEFAULT VIEW)   -->
+      <!-- ===================================== -->
+      <section id="tab-analyzer" class="tab-panel fade-in space-y-5">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Left: Interactive Network Graph Canvas -->
+          <div class="xl:col-span-7 bg-lab-panel border border-lab-border rounded-2xl p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Interactive Neural Network Map</h3>
+                <p class="text-xs text-slate-400">Click any node to inspect telemetry, diagnose faults, or apply fixes.</p>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] font-mono">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Healthy</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Warn</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Critical</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>Learning</span>
+              </div>
+            </div>
+            <div class="relative w-full h-72 sm:h-80 lg:h-[360px] rounded-xl bg-lab-bg border border-lab-border overflow-hidden">
+              <canvas id="network-canvas" class="w-full h-full cursor-pointer"></canvas>
+              <div class="absolute bottom-2.5 left-3 flex items-center gap-2 text-[10px] font-mono text-slate-400 bg-lab-panel/80 px-2.5 py-1 rounded-lg border border-lab-border">
+                <span>Problem: <strong id="canvas-problem-label" class="text-cyan-300">XOR Logic Gate</strong></span>
+                <span class="text-slate-600">|</span>
+                <span>Act: <strong id="canvas-act-label" class="text-indigo-300">tanh</strong></span>
+              </div>
+            </div>
+
+            <!-- Fault Injection Toolbar -->
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-lab-border">
+              <span class="text-xs font-medium text-slate-400">Test Analyzer — Inject Fault into Selected Node:</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="injectFault('vanishing')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition">Vanishing Grad</button>
+                <button onclick="injectFault('exploding')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">Exploding Grad</button>
+                <button onclick="injectFault('dead_relu')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">Dead ReLU</button>
+                <button onclick="injectFault('bias_drift')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition">Bias Drift</button>
+                <button onclick="injectFault('noisy')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border border-violet-500/30 transition">Noisy Weights</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Selected Node Diagnostics Panel -->
+          <div class="xl:col-span-5 bg-lab-panel border border-lab-border rounded-2xl p-4 flex flex-col">
+            <div class="flex items-start justify-between gap-2 pb-3 border-b border-lab-border">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="diag-node-id" class="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">H1</span>
+                  <h3 id="diag-node-title" class="text-sm font-bold text-white">Hidden Node 1</h3>
+                </div>
+                <p id="diag-node-layer" class="text-xs text-slate-400 mt-0.5">Hidden Layer · Feature Extractor</p>
+              </div>
+              <span id="diag-status-badge" class="px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">CRITICAL</span>
+            </div>
+
+            <!-- Diagnosis Explanation Card -->
+            <div id="diag-alert-box" class="mt-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
+              <div class="flex items-center gap-2 text-rose-300 font-semibold text-xs mb-1">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <span id="diag-issue-name">Dead ReLU / Saturated Node</span>
+              </div>
+              <p id="diag-issue-desc" class="text-xs text-slate-300 leading-relaxed">
+                This node's activation is stuck near zero across inputs. Incoming weights are too negative, preventing gradient flow and stopping it from learning new patterns.
+              </p>
+            </div>
+
+            <!-- Node Metrics Grid -->
+            <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">ACTIVATION</div>
+                <div id="m-activation" class="text-sm font-mono font-bold text-white mt-0.5">0.000</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">GRADIENT FLOW</div>
+                <div id="m-gradient" class="text-sm font-mono font-bold text-rose-300 mt-0.5">0.0001</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">WEIGHT VAR</div>
+                <div id="m-wvar" class="text-sm font-mono font-bold text-white mt-0.5">0.412</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">BIAS DRIFT</div>
+                <div id="m-bias" class="text-sm font-mono font-bold text-amber-300 mt-0.5">-2.840</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">CONFIDENCE</div>
+                <div id="m-conf" class="text-sm font-mono font-bold text-cyan-300 mt-0.5">41.2%</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-lab-card border border-lab-border">
+                <div class="text-[10px] font-mono text-slate-400">LATENCY</div>
+                <div id="m-latency" class="text-sm font-mono font-bold text-emerald-300 mt-0.5">1.4 ms</div>
+              </div>
+            </div>
+
+            <!-- Actionable Remediation Buttons -->
+            <div class="mt-4 space-y-2">
+              <div class="text-xs font-medium text-slate-400">Remediation Actions</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button onclick="applyFix('he_init')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition text-left">
+                  Reset Dead Weights (He Init)
+                </button>
+                <button onclick="applyFix('clip_grad')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition text-left">
+                  Apply Gradient Clipping
+                </button>
+                <button onclick="applyFix('rebalance_bias')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition text-left">
+                  Recenter Bias &amp; Normalize
+                </button>
+                <button onclick="applyFix('regularize')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition text-left">
+                  Apply Dropout / Regularize
+                </button>
+              </div>
+              <button onclick="autoRepairAll()" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-lg shadow-emerald-500/15 transition">
+                Auto-Repair All Detected Node Issues
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 2: PROBLEM TRAINER LAB            -->
+      <!-- ===================================== -->
+      <section id="tab-trainer" class="tab-panel hidden fade-in space-y-5">
+        <!-- Training Controls Bar -->
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">PROBLEM SCENARIO</label>
+              <select id="problem-select" class="bg-lab-card border border-lab-border text-white text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                <option value="xor">XOR Logic Gate (Non-Linear)</option>
+                <option value="anomaly">Anomaly Detection (Cluster)</option>
+                <option value="spam">Spam / Sentiment Classifier</option>
+                <option value="circle">Pattern Recognition (Circle)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">ACTIVATION</label>
+              <select id="activation-select" class="bg-lab-card border border-lab-border text-white text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                <option value="tanh">Tanh</option>
+                <option value="sigmoid">Sigmoid</option>
+                <option value="relu">ReLU</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">OPTIMIZER</label>
+              <select id="optimizer-select" class="bg-lab-card border border-lab-border text-white text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                <option value="adam">Adam (Adaptive)</option>
+                <option value="sgd">SGD (Standard)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">LEARNING RATE: <span id="lr-value" class="text-cyan-300">0.08</span></label>
+              <input id="lr-slider" type="range" min="0.01" max="0.5" step="0.01" value="0.08" class="w-28 accent-indigo-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-toggle-train" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Start Training
+            </button>
+            <button id="btn-step-train" class="px-3 py-2 rounded-xl bg-lab-card hover:bg-slate-800 border border-lab-border text-slate-200 text-xs font-semibold transition">
+              Step +1 Epoch
+            </button>
+            <button id="btn-reset-net" class="px-3 py-2 rounded-xl bg-lab-card hover:bg-rose-500/15 border border-lab-border hover:border-rose-500/30 text-slate-300 hover:text-rose-300 text-xs font-semibold transition">
+              Reset Network
+            </button>
+          </div>
+        </div>
+
+        <!-- Visualizers Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Decision Boundary Canvas -->
+          <div class="lg:col-span-5 bg-lab-panel border border-lab-border rounded-2xl p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Decision Boundary</h3>
+                <p class="text-xs text-slate-400">Live 2D map showing how the nodes separate the problem.</p>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-lab-card border border-lab-border text-cyan-300">2D SPACE</span>
+            </div>
+            <div class="relative w-full aspect-square max-h-[300px] mx-auto rounded-xl overflow-hidden border border-lab-border bg-lab-bg mt-2">
+              <canvas id="boundary-canvas" class="w-full h-full"></canvas>
+            </div>
+            <div class="mt-3 flex items-center justify-center gap-4 text-[11px] font-mono text-slate-400">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Class 1</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Class 0</span>
+            </div>
+          </div>
+
+          <!-- Loss & Accuracy Chart + What the Node Learned -->
+          <div class="lg:col-span-7 flex flex-col gap-5">
+            <div class="bg-lab-panel border border-lab-border rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold text-white">Live Loss &amp; Accuracy Curves</h3>
+                <div class="flex items-center gap-3 text-[11px] font-mono">
+                  <span class="text-rose-400">● Loss</span>
+                  <span class="text-emerald-400">● Accuracy</span>
+                </div>
+              </div>
+              <div class="w-full h-44 rounded-xl bg-lab-bg border border-lab-border overflow-hidden">
+                <canvas id="chart-canvas" class="w-full h-full"></canvas>
+              </div>
+            </div>
+
+            <!-- What the node learned -->
+            <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 flex-1">
+              <h3 class="text-sm font-semibold text-white mb-2 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                What the Nodes Have Learned
+              </h3>
+              <p id="learning-insight" class="text-xs text-slate-300 leading-relaxed bg-lab-card border border-lab-border rounded-xl p-3">
+                Network is currently untrained. Click <strong>Start Training</strong> to watch hidden nodes adapt weights to solve the XOR Logic Gate.
+              </p>
+
+              <!-- Custom Test Input Runner -->
+              <div class="mt-3 pt-3 border-t border-lab-border">
+                <div class="text-xs font-medium text-slate-400 mb-2">Test Custom Input</div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <div class="flex items-center gap-2 bg-lab-card px-2.5 py-1.5 rounded-xl border border-lab-border">
+                    <span class="text-[11px] font-mono text-slate-400">X1</span>
+                    <input id="test-x1" type="number" step="0.1" value="0.9" min="-1" max="1" class="w-16 bg-transparent text-white font-mono text-xs focus:outline-none" />
+                  </div>
+                  <div class="flex items-center gap-2 bg-lab-card px-2.5 py-1.5 rounded-xl border border-lab-border">
+                    <span class="text-[11px] font-mono text-slate-400">X2</span>
+                    <input id="test-x2" type="number" step="0.1" value="-0.8" min="-1" max="1" class="w-16 bg-transparent text-white font-mono text-xs focus:outline-none" />
+                  </div>
+                  <button onclick="runCustomTest()" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">
+                    Predict
+                  </button>
+                  <div id="test-output" class="text-xs font-mono text-slate-300">
+                    Output: <strong class="text-cyan-300">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 3: FULL NETWORK GRAPH VIEW        -->
+      <!-- ===================================== -->
+      <section id="tab-graph" class="tab-panel hidden fade-in">
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Full Network Topology &amp; Signal Weights</h3>
+              <p class="text-xs text-slate-400">Inspect every node's real-time health, bias, and incoming connection strengths.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="node-cards-grid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 4: LOGS & HISTORY                 -->
+      <!-- ===================================== -->
+      <section id="tab-logs" class="tab-panel hidden fade-in">
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-white">Diagnostic Console &amp; Training Log</h3>
+            <button onclick="clearLogs()" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-lab-card hover:bg-slate-800 border border-lab-border text-slate-300 transition">Clear Console</button>
+          </div>
+          <div id="log-feed" class="h-[420px] overflow-y-auto rounded-xl bg-lab-bg border border-lab-border p-3 font-mono text-xs space-y-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // NEURONODE STUDIO - CORE ENGINE
+    // Real client-side Neural Network + Node Diagnostics + Interactive Visuals
+    // =========================================================================
+
+    // State
+    let activeTab = 'analyzer';
+    let isTraining = false;
+    let trainTimer = null;
+    let epoch = 0;
+    let currentProblem = 'xor';
+    let activationType = 'tanh';
+    let optimizerType = 'adam';
+    let learningRate = 0.08;
+    let selectedNodeId = 'H1';
+    let particles = [];
+    let lossHistory = [];
+    let accHistory = [];
+    let logs = [];
+
+    // Failure mode definitions
+    const FAULT_INFO = {
+      healthy: {
+        label: 'HEALTHY',
+        title: 'Operating Nominally',
+        desc: 'Activation variance, gradient flow, and bias distribution are well within healthy bounds. Node is contributing cleanly to network predictions.',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        boxClass: 'bg-emerald-500/10 border-emerald-500/30',
+        titleClass: 'text-emerald-300',
+        status: 'healthy'
+      },
+      dead_relu: {
+        label: 'CRITICAL',
+        title: 'Dead ReLU / Saturated Node',
+        desc: 'This node’s activation is stuck near zero across inputs. Incoming weights are too negative, preventing gradient flow and stopping it from learning new features.',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        boxClass: 'bg-rose-500/10 border-rose-500/30',
+        titleClass: 'text-rose-300',
+        status: 'critical'
+      },
+      vanishing: {
+        label: 'WARNING',
+        title: 'Vanishing Gradient',
+        desc: 'Gradient magnitude has dropped below 0.005. Early layers receive almost no update signal, causing learning to stall on complex patterns.',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        boxClass: 'bg-amber-500/10 border-amber-500/30',
+        titleClass: 'text-amber-300',
+        status: 'warning'
+      },
+      exploding: {
+        label: 'CRITICAL',
+        title: 'Exploding Gradient (NaN Risk)',
+        desc: 'Gradients are amplifying exponentially. Weights are oscillating wildly, risking numerical overflow and destabilizing network loss.',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        boxClass: 'bg-rose-500/10 border-rose-500/30',
+        titleClass: 'text-rose-300',
+        status: 'critical'
+      },
+      bias_drift: {
+        label: 'WARNING',
+        title: 'Bias Drift / Data Skew',
+        desc: 'The node’s bias has drifted significantly from center, skewing its activation distribution and causing over-confidence in a single class.',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        boxClass: 'bg-amber-500/10 border-amber-500/30',
+        titleClass: 'text-amber-300',
+        status: 'warning'
+      },
+      noisy: {
+        label: 'WARNING',
+        title: 'Noisy / Conflicting Weights',
+        desc: 'High weight variance is producing conflicting signals between connected nodes, causing loss oscillation and poor generalization.',
+        badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+        boxClass: 'bg-violet-500/10 border-violet-500/30',
+        titleClass: 'text-violet-300',
+        status: 'warning'
+      }
+    };
+
+    // Network Architecture: 2 Input -> 4 Hidden -> 1 Output
+    const nodeMeta = [
+      { id: 'I1', name: 'Input Node X1', layer: 0, role: 'Feature Input 1' },
+      { id: 'I2', name: 'Input Node X2', layer: 0, role: 'Feature Input 2' },
+      { id: 'H1', name: 'Hidden Node 1', layer: 1, role: 'Feature Extractor' },
+      { id: 'H2', name: 'Hidden Node 2', layer: 1, role: 'Feature Extractor' },
+      { id: 'H3', name: 'Hidden Node 3', layer: 1, role: 'Non-Linear Gate' },
+      { id: 'H4', name: 'Hidden Node 4', layer: 1, role: 'Pattern Combiner' },
+      { id: 'O1', name: 'Output Node Y', layer: 2, role: 'Classifier Output' },
+    ];
+
+    let nodes = [];
+    let weightsIH = []; // 2 x 4
+    let biasesH = [];   // 4
+    let weightsHO = []; // 4 x 1
+    let biasO = 0;
+
+    // Adam moment caches
+    let mIH, vIH, mHO, vHO, mBH, vBH, mBO = 0, vBO = 0, adamT = 0;
+
+    // Datasets
+    let dataset = [];
+
+    function generateDataset(problem) {
+      const data = [];
+      if (problem === 'xor') {
+        const pts = [
+          { x1: -0.8, x2: -0.8, y: 0 }, { x1: -0.8, x2: 0.8, y: 1 },
+          { x1: 0.8, x2: -0.8, y: 1 },  { x1: 0.8, x2: 0.8, y: 0 }
+        ];
+        pts.forEach(p => {
+          for (let i = 0; i < 8; i++) {
+            data.push({
+              x: [p.x1 + (Math.random() - 0.5) * 0.35, p.x2 + (Math.random() - 0.5) * 0.35],
+              y: p.y
+            });
+          }
+        });
+      } else if (problem === 'anomaly') {
+        for (let i = 0; i < 24; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.random() * 0.4;
+          data.push({ x: [Math.cos(ang) * r, Math.sin(ang) * r], y: 0 });
+        }
+        for (let i = 0; i < 16; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 0.72 + Math.random() * 0.22;
+          data.push({ x: [Math.cos(ang) * r, Math.sin(ang) * r], y: 1 });
+        }
+      } else if (problem === 'spam') {
+        for (let i = 0; i < 40; i++) {
+          const x1 = (Math.random() * 2 - 1);
+          const x2 = (Math.random() * 2 - 1);
+          const y = (x1 * 0.8 + x2 * 0.9 > 0.15) ? 1 : 0;
+          data.push({ x: [x1, x2], y });
+        }
+      } else if (problem === 'circle') {
+        for (let i = 0; i < 40; i++) {
+          const x1 = (Math.random() * 2 - 1) * 0.95;
+          const x2 = (Math.random() * 2 - 1) * 0.95;
+          const dist = Math.sqrt(x1 * x1 + x2 * x2);
+          data.push({ x: [x1, x2], y: dist < 0.58 ? 1 : 0 });
+        }
+      }
+      return data;
+    }
+
+    // Activation functions
+    function act(x) {
+      if (activationType === 'sigmoid') return 1 / (1 + Math.exp(-Math.max(-15, Math.min(15, x))));
+      if (activationType === 'relu') return x > 0 ? x : 0.01 * x; // Leaky tiny slope
+      return Math.tanh(x);
+    }
+    function actDeriv(out, raw) {
+      if (activationType === 'sigmoid') return out * (1 - out);
+      if (activationType === 'relu') return raw > 0 ? 1 : 0.01;
+      return 1 - out * out;
+    }
+    function sigmoid(x) {
+      return 1 / (1 + Math.exp(-Math.max(-15, Math.min(15, x))));
+    }
+
+    function initNetwork(seedFaults = false) {
+      weightsIH = Array.from({ length: 2 }, () => Array.from({ length: 4 }, () => (Math.random() - 0.5) * 1.4));
+      biasesH = Array.from({ length: 4 }, () => (Math.random() - 0.5) * 0.4);
+      weightsHO = Array.from({ length: 4 }, () => (Math.random() - 0.5) * 1.4);
+      biasO = (Math.random() - 0.5) * 0.2;
+
+      mIH = Array.from({ length: 2 }, () => [0, 0, 0, 0]);
+      vIH = Array.from({ length: 2 }, () => [0, 0, 0, 0]);
+      mHO = [0, 0, 0, 0];
+      vHO = [0, 0, 0, 0];
+      mBH = [0, 0, 0, 0];
+      vBH = [0, 0, 0, 0];
+      mBO = 0; vBO = 0; adamT = 0;
+
+      nodes = nodeMeta.map(m => ({
+        ...m,
+        fault: 'healthy',
+        activation: 0,
+        gradient: 0.08 + Math.random() * 0.12,
+        weightVar: 0.3 + Math.random() * 0.2,
+        biasDrift: (Math.random() - 0.5) * 0.3,
+        confidence: 70 + Math.random() * 20,
+        latency: (0.8 + Math.random() * 1.1).toFixed(1),
+        x: 0, y: 0
+      }));
+
+      epoch = 0;
+      lossHistory = [];
+      accHistory = [];
+      dataset = generateDataset(currentProblem);
+
+      if (seedFaults) {
+        // Pre-seed two realistic issues so the analyzer is immediately engaging
+        const h1 = nodes.find(n => n.id === 'H1');
+        h1.fault = 'dead_relu';
+        h1.activation = 0.000;
+        h1.gradient = 0.0001;
+        h1.biasDrift = -2.84;
+        h1.confidence = 41.2;
+        biasesH[0] = -2.8;
+
+        const h3 = nodes.find(n => n.id === 'H3');
+        h3.fault = 'bias_drift';
+        h3.gradient = 0.012;
+        h3.biasDrift = 1.92;
+        h3.confidence = 58.4;
+        biasesH[2] = 1.9;
+      }
+
+      evaluateNetwork();
+      updateAllUI();
+    }
+
+    function forward(x) {
+      const hRaw = [];
+      const hOut = [];
+      for (let j = 0; j < 4; j++) {
+        const sum = x[0] * weightsIH[0][j] + x[1] * weightsIH[1][j] + biasesH[j];
+        hRaw.push(sum);
+        hOut.push(act(sum));
+      }
+      let oRaw = biasO;
+      for (let j = 0; j < 4; j++) oRaw += hOut[j] * weightsHO[j];
+      const oOut = sigmoid(oRaw);
+      return { hRaw, hOut, oRaw, oOut };
+    }
+
+    function evaluateNetwork() {
+      let totalLoss = 0;
+      let correct = 0;
+      for (const sample of dataset) {
+        const { oOut } = forward(sample.x);
+        const y = sample.y;
+        const eps = 1e-6;
+        totalLoss += -(y * Math.log(oOut + eps) + (1 - y) * Math.log(1 - oOut + eps));
+        if ((oOut >= 0.5 ? 1 : 0) === y) correct++;
+      }
+      const loss = totalLoss / dataset.length;
+      const acc = (correct / dataset.length) * 100;
+      lossHistory.push(loss);
+      accHistory.push(acc);
+      if (lossHistory.length > 100) {
+        lossHistory.shift();
+        accHistory.shift();
+      }
+      document.getElementById('stat-epoch').textContent = epoch;
+      document.getElementById('stat-loss').textContent = isNaN(loss) ? 'NaN' : loss.toFixed(3);
+      document.getElementById('stat-acc').textContent = acc.toFixed(1) + '%';
+    }
+
+    function trainOneEpoch() {
+      const lr = learningRate;
+      const gIH = [[0, 0, 0, 0], [0, 0, 0, 0]];
+      const gHO = [0, 0, 0, 0];
+      const gBH = [0, 0, 0, 0];
+      let gBO = 0;
+
+      for (const sample of dataset) {
+        const { hRaw, hOut, oOut } = forward(sample.x);
+        const dO = oOut - sample.y; // Binary cross-entropy + sigmoid derivative
+        gBO += dO;
+        for (let j = 0; j < 4; j++) {
+          gHO[j] += dO * hOut[j];
+          const dH = dO * weightsHO[j] * actDeriv(hOut[j], hRaw[j]);
+          gBH[j] += dH;
+          gIH[0][j] += dH * sample.x[0];
+          gIH[1][j] += dH * sample.x[1];
+        }
+      }
+
+      const n = dataset.length;
+      adamT++;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+
+      if (optimizerType === 'adam') {
+        for (let j = 0; j < 4; j++) {
+          for (let i = 0; i < 2; i++) {
+            const g = gIH[i][j] / n;
+            mIH[i][j] = b1 * mIH[i][j] + (1 - b1) * g;
+            vIH[i][j] = b2 * vIH[i][j] + (1 - b2) * g * g;
+            const mHat = mIH[i][j] / (1 - Math.pow(b1, adamT));
+            const vHat = vIH[i][j] / (1 - Math.pow(b2, adamT));
+            weightsIH[i][j] -= lr * mHat / (Math.sqrt(vHat) + eps);
+          }
+          const gh = gBH[j] / n;
+          mBH[j] = b1 * mBH[j] + (1 - b1) * gh;
+          vBH[j] = b2 * vBH[j] + (1 - b2) * gh * gh;
+          biasesH[j] -= lr * (mBH[j] / (1 - Math.pow(b1, adamT))) / (Math.sqrt(vBH[j] / (1 - Math.pow(b2, adamT))) + eps);
+
+          const go = gHO[j] / n;
+          mHO[j] = b1 * mHO[j] + (1 - b1) * go;
+          vHO[j] = b2 * vHO[j] + (1 - b2) * go * go;
+          weightsHO[j] -= lr * (mHO[j] / (1 - Math.pow(b1, adamT))) / (Math.sqrt(vHO[j] / (1 - Math.pow(b2, adamT))) + eps);
+        }
+        const gbo = gBO / n;
+        mBO = b1 * mBO + (1 - b1) * gbo;
+        vBO = b2 * vBO + (1 - b2) * gbo * gbo;
+        biasO -= lr * (mBO / (1 - Math.pow(b1, adamT))) / (Math.sqrt(vBO / (1 - Math.pow(b2, adamT))) + eps);
+      } else {
+        for (let j = 0; j < 4; j++) {
+          for (let i = 0; i < 2; i++) weightsIH[i][j] -= lr * (gIH[i][j] / n);
+          biasesH[j] -= lr * (gBH[j] / n);
+          weightsHO[j] -= lr * (gHO[j] / n);
+        }
+        biasO -= lr * (gBO / n);
+      }
+
+      // Update node telemetry from live network state
+      const sample = dataset[Math.floor(Math.random() * dataset.length)];
+      const fw = forward(sample.x);
+      nodes.forEach((node, idx) => {
+        if (node.fault !== 'healthy') return; // preserve injected fault until repaired
+        if (node.layer === 0) {
+          node.activation = sample.x[idx];
+          node.gradient = Math.abs(gIH[idx][0] / n) + 0.05;
+        } else if (node.layer === 1) {
+          const j = idx - 2;
+          node.activation = fw.hOut[j];
+          node.gradient = Math.abs(gBH[j] / n) + 0.015;
+          node.biasDrift = biasesH[j];
+          node.weightVar = Math.abs(weightsIH[0][j] * weightsIH[1][j]) + 0.15;
+          node.confidence = Math.min(99, 62 + (accHistory[accHistory.length - 1] || 50) * 0.35);
+        } else {
+          node.activation = fw.oOut;
+          node.gradient = Math.abs(gBO / n) + 0.02;
+          node.biasDrift = biasO;
+          node.confidence = Math.min(99, accHistory[accHistory.length - 1] || 50);
+        }
+      });
+
+      epoch++;
+      evaluateNetwork();
+
+      // Spawn signal pulse particles
+      for (let k = 0; k < 4; k++) {
+        particles.push({
+          fromLayer: k < 2 ? 0 : 1,
+          fromIdx: k < 2 ? Math.floor(Math.random() * 2) : Math.floor(Math.random() * 4),
+          toIdx: k < 2 ? Math.floor(Math.random() * 4) : 0,
+          progress: 0,
+          speed: 0.04 + Math.random() * 0.03
+        });
+      }
+
+      if (epoch % 25 === 0) {
+        const lastLoss = lossHistory[lossHistory.length - 1].toFixed(3);
+        const lastAcc = accHistory[accHistory.length - 1].toFixed(1);
+        addLog('info', `Epoch ${epoch}: Loss dropped to ${lastLoss}, Accuracy ${lastAcc}%`);
+      }
+
+      updateLearningInsight();
+      updateAllUI();
+    }
+
+    function updateLearningInsight() {
+      const acc = accHistory[accHistory.length - 1] || 0;
+      const el = document.getElementById('learning-insight');
+      const probNames = {
+        xor: 'XOR Logic Gate',
+        anomaly: 'Anomaly Detection',
+        spam: 'Spam / Sentiment Classifier',
+        circle: 'Pattern Recognition (Circle)'
+      };
+      if (epoch === 0) {
+        el.innerHTML = `Network is initialized for <strong>${probNames[currentProblem]}</strong>. Click <strong>Start Training</strong> to watch hidden nodes adapt weights and form a decision boundary.`;
+      } else if (acc < 68) {
+        el.innerHTML = `<strong>Stage 1 — Exploration (Epoch ${epoch}):</strong> Hidden nodes are adjusting bias offsets to discover linear boundaries for <em>${probNames[currentProblem]}</em>. Current accuracy: ${acc.toFixed(1)}%.`;
+      } else if (acc < 90) {
+        el.innerHTML = `<strong>Stage 2 — Feature Composition (Epoch ${epoch}):</strong> Nodes H1–H4 are combining positive and negative weights to carve non-linear separation regions. Accuracy reached ${acc.toFixed(1)}%.`;
+      } else {
+        el.innerHTML = `<strong>Stage 3 — Converged Understanding (Epoch ${epoch}):</strong> The network has successfully learned <em>${probNames[currentProblem]}</em> with <strong>${acc.toFixed(1)}%</strong> accuracy! Try submitting a Custom Test Input below to inspect its reasoning.`;
+      }
+    }
+
+    // =========================================================================
+    // DIAGNOSTICS & REMEDIATION
+    // =========================================================================
+    function injectFault(faultType) {
+      const node = nodes.find(n => n.id === selectedNodeId);
+      if (!node) return;
+      node.fault = faultType;
+      if (faultType === 'dead_relu') {
+        node.activation = 0.0; node.gradient = 0.0001; node.biasDrift = -2.9; node.confidence = 38.5;
+      } else if (faultType === 'vanishing') {
+        node.gradient = 0.0004; node.confidence = 49.0;
+      } else if (faultType === 'exploding') {
+        node.gradient = 42.7; node.weightVar = 8.4; node.confidence = 22.1;
+      } else if (faultType === 'bias_drift') {
+        node.biasDrift = 2.45; node.confidence = 56.3;
+      } else if (faultType === 'noisy') {
+        node.weightVar = 3.92; node.confidence = 51.8;
+      }
+      addLog('error', `Injected fault [${FAULT_INFO[faultType].title}] into node ${node.id}.`);
+      showToast(`Fault injected into ${node.id}: ${FAULT_INFO[faultType].title}`, 'rose');
+      updateAllUI();
+    }
+
+    function applyFix(fixType) {
+      const node = nodes.find(n => n.id === selectedNodeId);
+      if (!node) return;
+      const fixNames = {
+        he_init: 'Reset Dead Weights (He Init)',
+        clip_grad: 'Gradient Clipping',
+        rebalance_bias: 'Bias Recenter & Normalize',
+        regularize: 'Dropout / L2 Regularization'
+      };
+      node.fault = 'healthy';
+      node.gradient = 0.09 + Math.random() * 0.08;
+      node.biasDrift = (Math.random() - 0.5) * 0.2;
+      node.weightVar = 0.25 + Math.random() * 0.15;
+      node.confidence = 86 + Math.random() * 10;
+
+      if (node.layer === 1) {
+        const j = ['H1', 'H2', 'H3', 'H4'].indexOf(node.id);
+        if (j >= 0) {
+          biasesH[j] = 0;
+          weightsIH[0][j] = (Math.random() - 0.5) * 1.1;
+          weightsIH[1][j] = (Math.random() - 0.5) * 1.1;
+        }
+      }
+
+      addLog('success', `Applied [${fixNames[fixType]}] to node ${node.id}. Node restored to Healthy.`);
+      showToast(`${node.id} repaired with ${fixNames[fixType]}`, 'emerald');
+      updateAllUI();
+    }
+
+    function autoRepairAll() {
+      let fixed = 0;
+      nodes.forEach(node => {
+        if (node.fault !== 'healthy') {
+          node.fault = 'healthy';
+          node.gradient = 0.08 + Math.random() * 0.08;
+          node.biasDrift = (Math.random() - 0.5) * 0.18;
+          node.weightVar = 0.28 + Math.random() * 0.12;
+          node.confidence = 88 + Math.random() * 9;
+          if (node.layer === 1) {
+            const j = ['H1', 'H2', 'H3', 'H4'].indexOf(node.id);
+            if (j >= 0) biasesH[j] = 0;
+          }
+          fixed++;
+        }
+      });
+      if (fixed > 0) {
+        addLog('success', `Auto-Repair completed: restored ${fixed} node(s) to optimal health.`);
+        showToast(`Auto-Repair restored ${fixed} node(s)!`, 'emerald');
+      } else {
+        showToast('All nodes are already healthy!', 'cyan');
+      }
+      updateAllUI();
+    }
+
+    function runCustomTest() {
+      const x1 = parseFloat(document.getElementById('test-x1').value) || 0;
+      const x2 = parseFloat(document.getElementById('test-x2').value) || 0;
+      const { oOut } = forward([x1, x2]);
+      const cls = oOut >= 0.5 ? 'Class 1' : 'Class 0';
+      const conf = (oOut >= 0.5 ? oOut : 1 - oOut) * 100;
+      document.getElementById('test-output').innerHTML =
+        `Output: <strong class="text-cyan-300">${cls}</strong> <span class="text-slate-400">(${conf.toFixed(1)}% conf, raw ${oOut.toFixed(3)})</span>`;
+      addLog('info', `Custom Test [${x1}, ${x2}] → Predicted ${cls} (${conf.toFixed(1)}%)`);
+    }
+
+    // =========================================================================
+    // UI UPDATES & RENDERING
+    // =========================================================================
+    function updateAllUI() {
+      updateDiagnosticsPanel();
+      updateHealthStats();
+      renderNodeCards();
+      renderBoundaryCanvas();
+      renderChartCanvas();
+    }
+
+    function updateHealthStats() {
+      let healthy = 0, warn = 0, crit = 0;
+      nodes.forEach(n => {
+        if (n.fault === 'healthy') healthy++;
+        else if (FAULT_INFO[n.fault].status === 'warning') warn++;
+        else crit++;
+      });
+      const issues = warn + crit;
+      const pct = Math.round((healthy / nodes.length) * 100);
+
+      document.getElementById('count-healthy').textContent = healthy;
+      document.getElementById('count-warning').textContent = warn;
+      document.getElementById('count-critical').textContent = crit;
+      document.getElementById('count-learning').textContent = isTraining ? nodes.length : 0;
+
+      document.getElementById('sidebar-health-pct').textContent = pct + '%';
+      document.getElementById('sidebar-health-bar').style.width = pct + '%';
+
+      const badge = document.getElementById('issue-badge');
+      badge.textContent = issues;
+      badge.style.display = issues > 0 ? 'inline-block' : 'none';
+
+      const mDot = document.getElementById('mobile-health-dot');
+      const mText = document.getElementById('mobile-health-text');
+      mDot.className = `w-2 h-2 rounded-full ${crit > 0 ? 'bg-rose-500' : warn > 0 ? 'bg-amber-400' : 'bg-emerald-400'}`;
+      mText.textContent = `${pct}%`;
+    }
+
+    function updateDiagnosticsPanel() {
+      const node = nodes.find(n => n.id === selectedNodeId) || nodes[0];
+      const info = FAULT_INFO[node.fault];
+
+      document.getElementById('diag-node-id').textContent = node.id;
+      document.getElementById('diag-node-title').textContent = node.name;
+      document.getElementById('diag-node-layer').textContent = `${node.layer === 0 ? 'Input' : node.layer === 1 ? 'Hidden' : 'Output'} Layer · ${node.role}`;
+
+      const badge = document.getElementById('diag-status-badge');
+      badge.textContent = info.label;
+      badge.className = `px-2.5 py-1 rounded-full text-xs font-mono font-semibold border ${info.badgeClass}`;
+
+      const box = document.getElementById('diag-alert-box');
+      box.className = `mt-3 p-3.5 rounded-xl border ${info.boxClass}`;
+      document.getElementById('diag-issue-name').textContent = info.title;
+      document.getElementById('diag-issue-name').className = info.titleClass;
+      document.getElementById('diag-issue-desc').textContent = info.desc;
+
+      document.getElementById('m-activation').textContent = node.activation.toFixed(3);
+      document.getElementById('m-gradient').textContent = node.gradient.toFixed(4);
+      document.getElementById('m-wvar').textContent = node.weightVar.toFixed(3);
+      document.getElementById('m-bias').textContent = node.biasDrift.toFixed(3);
+      document.getElementById('m-conf').textContent = node.confidence.toFixed(1) + '%';
+      document.getElementById('m-latency').textContent = node.latency + ' ms';
+    }
+
+    function renderNodeCards() {
+      const grid = document.getElementById('node-cards-grid');
+      if (!grid) return;
+      grid.innerHTML = nodes.map(n => {
+        const info = FAULT_INFO[n.fault];
+        return `
+          <div onclick="selectNodeAndOpen('${n.id}')" class="p-3.5 rounded-xl bg-lab-card border border-lab-border hover:border-indigo-500/60 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-xs font-bold text-white">${n.id} · ${n.name}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${info.badgeClass}">${info.label}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mb-2">${info.title}</div>
+            <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300">
+              <div>Act: <span class="text-white">${n.activation.toFixed(2)}</span></div>
+              <div>Grad: <span class="text-cyan-300">${n.gradient.toFixed(3)}</span></div>
+              <div>Bias: <span class="text-amber-300">${n.biasDrift.toFixed(2)}</span></div>
+              <div>Conf: <span class="text-emerald-300">${n.confidence.toFixed(0)}%</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectNodeAndOpen(id) {
+      selectedNodeId = id;
+      switchTab('analyzer');
+      updateDiagnosticsPanel();
+    }
+
+    // =========================================================================
+    // CANVAS 1: INTERACTIVE NETWORK GRAPH
+    // =========================================================================
+    const netCanvas = document.getElementById('network-canvas');
+    const netCtx = netCanvas.getContext('2d');
+
+    function layoutNetworkNodes() {
+      const w = netCanvas.width;
+      const h = netCanvas.height;
+      const layers = [
+        nodes.filter(n => n.layer === 0),
+        nodes.filter(n => n.layer === 1),
+        nodes.filter(n => n.layer === 2),
+      ];
+      const xPositions = [w * 0.16, w * 0.5, w * 0.84];
+      layers.forEach((layerNodes, lIdx) => {
+        const count = layerNodes.length;
+        layerNodes.forEach((n, i) => {
+          n.x = xPositions[lIdx];
+          n.y = (h / (count + 1)) * (i + 1);
+        });
+      });
+    }
+
+    function drawNetwork() {
+      const rect = netCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      if (netCanvas.width !== Math.floor(rect.width) || netCanvas.height !== Math.floor(rect.height)) {
+        netCanvas.width = Math.floor(rect.width);
+        netCanvas.height = Math.floor(rect.height);
+      }
+      layoutNetworkNodes();
+
+      netCtx.clearRect(0, 0, netCanvas.width, netCanvas.height);
+
+      const inputs = nodes.filter(n => n.layer === 0);
+      const hiddens = nodes.filter(n => n.layer === 1);
+      const output = nodes.find(n => n.layer === 2);
+
+      // Draw synapses Input -> Hidden
+      inputs.forEach((inp, i) => {
+        hiddens.forEach((hid, j) => {
+          const w = weightsIH[i][j];
+          netCtx.beginPath();
+          netCtx.moveTo(inp.x, inp.y);
+          netCtx.lineTo(hid.x, hid.y);
+          netCtx.strokeStyle = w >= 0 ? `rgba(34, 211, 238, ${Math.min(0.85, Math.abs(w) * 0.45)})` : `rgba(244, 63, 94, ${Math.min(0.85, Math.abs(w) * 0.45)})`;
+          netCtx.lineWidth = Math.max(1, Math.min(4, Math.abs(w) * 1.8));
+          netCtx.stroke();
+        });
+      });
+
+      // Draw synapses Hidden -> Output
+      hiddens.forEach((hid, j) => {
+        const w = weightsHO[j];
+        netCtx.beginPath();
+        netCtx.moveTo(hid.x, hid.y);
+        netCtx.lineTo(output.x, output.y);
+        netCtx.strokeStyle = w >= 0 ? `rgba(16, 185, 129, ${Math.min(0.85, Math.abs(w) * 0.45)})` : `rgba(244, 63, 94, ${Math.min(0.85, Math.abs(w) * 0.45)})`;
+        netCtx.lineWidth = Math.max(1, Math.min(4, Math.abs(w) * 1.8));
+        netCtx.stroke();
+      });
+
+      // Draw signal particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.progress += p.speed;
+        if (p.progress >= 1) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const from = p.fromLayer === 0 ? inputs[p.fromIdx] : hiddens[p.fromIdx];
+        const to = p.fromLayer === 0 ? hiddens[p.toIdx] : output;
+        const px = from.x + (to.x - from.x) * p.progress;
+        const py = from.y + (to.y - from.y) * p.progress;
+        netCtx.beginPath();
+        netCtx.arc(px, py, 3.5, 0, Math.PI * 2);
+        netCtx.fillStyle = '#A5B4FC';
+        netCtx.fill();
+      }
+
+      // Draw nodes
+      const t = Date.now() / 350;
+      nodes.forEach(n => {
+        const isSelected = n.id === selectedNodeId;
+        let color = '#10B981'; // emerald
+        if (n.fault !== 'healthy') {
+          color = FAULT_INFO[n.fault].status === 'critical' ? '#F43F5E' : '#F59E0B';
+        } else if (isTraining) {
+          color = '#818CF8'; // indigo pulse while learning
+        }
+
+        // Glow ring
+        if (isSelected || n.fault !== 'healthy' || isTraining) {
+          netCtx.beginPath();
+          const pulse = isTraining ? Math.sin(t + n.layer) * 4 : 0;
+          netCtx.arc(n.x, n.y, 26 + pulse, 0, Math.PI * 2);
+          netCtx.strokeStyle = isSelected ? '#FFFFFF' : color;
+          netCtx.lineWidth = isSelected ? 2 : 1.5;
+          netCtx.globalAlpha = isSelected ? 0.85 : 0.4;
+          netCtx.stroke();
+          netCtx.globalAlpha = 1;
+        }
+
+        // Node body
+        netCtx.beginPath();
+        netCtx.arc(n.x, n.y, 20, 0, Math.PI * 2);
+        netCtx.fillStyle = '#0D1322';
+        netCtx.fill();
+        netCtx.lineWidth = 3;
+        netCtx.strokeStyle = color;
+        netCtx.stroke();
+
+        // Node Label
+        netCtx.fillStyle = '#F8FAFC';
+        netCtx.font = 'bold 12px "JetBrains Mono", monospace';
+        netCtx.textAlign = 'center';
+        netCtx.textBaseline = 'middle';
+        netCtx.fillText(n.id, n.x, n.y);
+      });
+
+      requestAnimationFrame(drawNetwork);
+    }
+
+    netCanvas.addEventListener('click', (e) => {
+      const rect = netCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      for (const n of nodes) {
+        const d = Math.hypot(mx - n.x, my - n.y);
+        if (d <= 24) {
+          selectedNodeId = n.id;
+          updateDiagnosticsPanel();
+          break;
+        }
+      }
+    });
+
+    // =========================================================================
+    // CANVAS 2: DECISION BOUNDARY
+    // =========================================================================
+    function renderBoundaryCanvas() {
+      const canvas = document.getElementById('boundary-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      canvas.width = Math.floor(rect.width);
+      canvas.height = Math.floor(rect.height);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const step = 10;
+
+      for (let py = 0; py < h; py += step) {
+        for (let px = 0; px < w; px += step) {
+          const x1 = (px / w) * 2 - 1;
+          const x2 = 1 - (py / h) * 2;
+          const { oOut } = forward([x1, x2]);
+          const r = Math.round(244 * (1 - oOut) + 34 * oOut);
+          const g = Math.round(63 * (1 - oOut) + 211 * oOut);
+          const b = Math.round(94 * (1 - oOut) + 238 * oOut);
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.42)`;
+          ctx.fillRect(px, py, step, step);
+        }
+      }
+
+      // Dataset points
+      dataset.forEach(pt => {
+        const px = ((pt.x[0] + 1) / 2) * w;
+        const py = ((1 - pt.x[1]) / 2) * h;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = pt.y === 1 ? '#22D3EE' : '#F43F5E';
+        ctx.fill();
+        ctx.strokeStyle = '#070B14';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+
+    // =========================================================================
+    // CANVAS 3: LOSS & ACCURACY CHART
+    // =========================================================================
+    function renderChartCanvas() {
+      const canvas = document.getElementById('chart-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      canvas.width = Math.floor(rect.width);
+      canvas.height = Math.floor(rect.height);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(30, 42, 69, 0.5)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, (h / 4) * i);
+        ctx.lineTo(w, (h / 4) * i);
+        ctx.stroke();
+      }
+
+      if (lossHistory.length < 2) return;
+
+      // Loss curve (rose)
+      ctx.beginPath();
+      lossHistory.forEach((val, idx) => {
+        const x = (idx / (lossHistory.length - 1)) * w;
+        const y = h - Math.min(1, val / 1.2) * (h - 16) - 8;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#F43F5E';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Accuracy curve (emerald)
+      ctx.beginPath();
+      accHistory.forEach((val, idx) => {
+        const x = (idx / (accHistory.length - 1)) * w;
+        const y = h - (val / 100) * (h - 16) - 8;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // =========================================================================
+    // LOGS & TOASTS
+    // =========================================================================
+    function addLog(level, msg) {
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      const colors = { info: 'text-cyan-300', success: 'text-emerald-300', warn: 'text-amber-300', error: 'text-rose-400' };
+      logs.unshift({ time, level, msg, cls: colors[level] || 'text-slate-300' });
+      const feed = document.getElementById('log-feed');
+      if (feed) {
+        feed.innerHTML = logs.map(l =>
+          `<div class="flex gap-2"><span class="text-slate-500 shrink-0">[${l.time}]</span><span class="${l.cls}">${l.msg}</span></div>`
+        ).join('');
+      }
+    }
+    function clearLogs() {
+      logs = [];
+      document.getElementById('log-feed').innerHTML = '';
+    }
+
+    function showToast(msg, color = 'indigo') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        emerald: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        rose: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        cyan: 'bg-cyan-950/95 border-cyan-500/40 text-cyan-200',
+        indigo: 'bg-indigo-950/95 border-indigo-500/40 text-indigo-200',
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${styles[color] || styles.indigo}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+    }
+
+    // =========================================================================
+    // TAB SWITCHING & EVENT LISTENERS
+    // =========================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      const titles = {
+        analyzer: 'Node Diagnostic Analyzer',
+        trainer: 'Interactive Problem Trainer',
+        graph: 'Network Topology Overview',
+        logs: 'Diagnostic Console & Logs'
+      };
+      document.getElementById('page-title').textContent = titles[tab];
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn active flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+          : 'nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-slate-200 hover:bg-lab-card border border-transparent';
+      });
+
+      setTimeout(() => { renderBoundaryCanvas(); renderChartCanvas(); }, 20);
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-auto-repair-sidebar').addEventListener('click', autoRepairAll);
+
+    document.getElementById('problem-select').addEventListener('change', (e) => {
+      currentProblem = e.target.value;
+      document.getElementById('canvas-problem-label').textContent = e.target.options[e.target.selectedIndex].text.split(' (')[0];
+      initNetwork(false);
+      addLog('info', `Loaded problem scenario: ${e.target.options[e.target.selectedIndex].text}`);
+      updateLearningInsight();
+    });
+
+    document.getElementById('activation-select').addEventListener('change', (e) => {
+      activationType = e.target.value;
+      document.getElementById('canvas-act-label').textContent = activationType;
+      evaluateNetwork();
+      updateAllUI();
+    });
+
+    document.getElementById('optimizer-select').addEventListener('change', (e) => {
+      optimizerType = e.target.value;
+    });
+
+    document.getElementById('lr-slider').addEventListener('input', (e) => {
+      learningRate = parseFloat(e.target.value);
+      document.getElementById('lr-value').textContent = learningRate.toFixed(2);
+    });
+
+    document.getElementById('btn-toggle-train').addEventListener('click', () => {
+      isTraining = !isTraining;
+      const btn = document.getElementById('btn-toggle-train');
+      const pill = document.getElementById('training-status-pill');
+      if (isTraining) {
+        btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg> Pause Training`;
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span> TRAINING`;
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+        trainTimer = setInterval(trainOneEpoch, 120);
+        addLog('info', `Training started (${currentProblem}, ${optimizerType.toUpperCase()}, LR=${learningRate}).`);
+      } else {
+        clearInterval(trainTimer);
+        btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Start Training`;
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> IDLE`;
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700';
+        addLog('info', `Training paused at epoch ${epoch}.`);
+      }
+      updateHealthStats();
+    });
+
+    document.getElementById('btn-step-train').addEventListener('click', trainOneEpoch);
+    document.getElementById('btn-reset-net').addEventListener('click', () => {
+      if (isTraining) document.getElementById('btn-toggle-train').click();
+      initNetwork(false);
+      addLog('info', 'Network weights reset to random initialization.');
+      showToast('Network reset', 'cyan');
+    });
+
+    window.addEventListener('resize', () => {
+      renderBoundaryCanvas();
+      renderChartCanvas();
+    });
+
+    // Boot Application
+    window.onload = () => {
+      initNetwork(true);
+      addLog('warn', 'Initial scan detected 2 anomalies: H1 (Dead ReLU), H3 (Bias Drift).');
+      addLog('info', 'NeuroNode Studio ready. Click a node to inspect or open Problem Trainer.');
+      drawNetwork();
+    };
+  </script>
+</body>
+</html>
